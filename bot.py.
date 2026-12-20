@@ -1,0 +1,76 @@
+import os
+import json
+import urllib.request
+import urllib.parse
+import time
+
+TOKEN = os.environ.get("BOT_TOKEN")
+
+if not TOKEN:
+    raise RuntimeError("Не задан BOT_TOKEN")
+
+API = f"https://api.telegram.org/bot{TOKEN}/"
+
+def send(chat_id, text, keyboard=None):
+    data = {
+        "chat_id": chat_id,
+        "text": text
+    }
+    if keyboard:
+        data["reply_markup"] = json.dumps(keyboard)
+
+    req = urllib.request.Request(
+        API + "sendMessage",
+        data=urllib.parse.urlencode(data).encode()
+    )
+    urllib.request.urlopen(req)
+
+def main():
+    offset = 0
+
+    while True:
+        try:
+            url = API + "getUpdates?timeout=30&offset=" + str(offset)
+            updates = json.loads(
+                urllib.request.urlopen(url).read()
+            )["result"]
+
+            for update in updates:
+                offset = update["update_id"] + 1
+                msg = update.get("message", {})
+                chat = msg.get("chat", {})
+                chat_id = chat.get("id")
+                text = msg.get("text", "")
+
+                if not chat_id:
+                    continue
+
+                if text == "/start":
+                    send(
+                        chat_id,
+                        "Привет! Это GGSignalsAI.\n"
+                        "Пара: EUR/USD OTC\n"
+                        "Экспирация: 5 секунд\n\n"
+                        "Нажми кнопку для анализа.",
+                        {
+                            "keyboard": [
+                                [{"text": "📊 Получить сигнал"}]
+                            ],
+                            "resize_keyboard": True
+                        }
+                    )
+
+                elif text == "📊 Получить сигнал":
+                    send(
+                        chat_id,
+                        "⏳ Запрос принят!\n\n"
+                        "Источник актуальных OTC-котировок "
+                        "ещё не подключён.\n"
+                        "Реальный сигнал пока недоступен."
+                    )
+
+        except Exception as e:
+            time.sleep(5)
+
+if __name__ == "__main__":
+    main()
